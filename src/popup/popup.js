@@ -3,6 +3,7 @@ const tabContents = document.querySelectorAll('.tab-content');
 const profileForm = document.getElementById('profile-form');
 const autofillBtn = document.getElementById('autofill-btn');
 
+let experienceCount = 0;
 let educationCount = 0;
 let certificationCount = 0;
 
@@ -16,15 +17,33 @@ tabs.forEach(tab => {
   });
 });
 
-function addEducation(data = {}) {
-  const id = educationCount++;
+function addExperience(data = {}) {
   const div = document.createElement('div');
   div.className = 'entry-block';
   div.innerHTML = `
+    <input type="text" class="exp-title" placeholder="Job Title" value="${data.title || ''}">
+    <input type="text" class="exp-company" placeholder="Company" value="${data.company || ''}">
+    <input type="text" class="exp-location" placeholder="Location" value="${data.location || ''}">
+    <input type="month" class="exp-from" placeholder="From" value="${data.from || ''}">
+    <input type="month" class="exp-to" placeholder="To" value="${data.to || ''}">
+    <label><input type="checkbox" class="exp-current" ${data.current ? 'checked' : ''}> Currently work here</label>
+    <textarea class="exp-desc" placeholder="Role Description" rows="3">${data.description || ''}</textarea>
+    <button type="button" class="btn-remove">Remove</button>
+  `;
+  div.querySelector('.btn-remove').addEventListener('click', () => div.remove());
+  document.getElementById('experience-list').appendChild(div);
+}
+
+function addEducation(data = {}) {
+  const div = document.createElement('div');
+  div.className = 'entry-block';
+  div.innerHTML = `
+    <input type="text" class="edu-school" placeholder="School/University" value="${data.school || ''}">
     <input type="text" class="edu-degree" placeholder="Degree" value="${data.degree || ''}">
-    <input type="text" class="edu-university" placeholder="University" value="${data.university || ''}">
-    <input type="date" class="edu-start" placeholder="Start Date" value="${data.startDate || ''}">
-    <input type="date" class="edu-end" placeholder="End Date" value="${data.endDate || ''}">
+    <input type="text" class="edu-field" placeholder="Field of Study" value="${data.field || ''}">
+    <input type="text" class="edu-gpa" placeholder="GPA/Result" value="${data.gpa || ''}">
+    <input type="number" class="edu-from" placeholder="From Year" value="${data.from || ''}">
+    <input type="number" class="edu-to" placeholder="To Year" value="${data.to || ''}">
     <button type="button" class="btn-remove">Remove</button>
   `;
   div.querySelector('.btn-remove').addEventListener('click', () => div.remove());
@@ -32,20 +51,20 @@ function addEducation(data = {}) {
 }
 
 function addCertification(data = {}) {
-  const id = certificationCount++;
   const div = document.createElement('div');
   div.className = 'entry-block';
   div.innerHTML = `
     <input type="text" class="cert-name" placeholder="Certification Name" value="${data.name || ''}">
-    <input type="text" class="cert-issuer" placeholder="Issuing Organization" value="${data.issuer || ''}">
     <input type="text" class="cert-number" placeholder="Certificate Number" value="${data.number || ''}">
-    <input type="date" class="cert-date" placeholder="Issue Date" value="${data.date || ''}">
+    <input type="date" class="cert-issued" placeholder="Issued Date" value="${data.issued || ''}">
+    <input type="date" class="cert-expires" placeholder="Expiration Date" value="${data.expires || ''}">
     <button type="button" class="btn-remove">Remove</button>
   `;
   div.querySelector('.btn-remove').addEventListener('click', () => div.remove());
   document.getElementById('certification-list').appendChild(div);
 }
 
+document.getElementById('add-experience').addEventListener('click', () => addExperience());
 document.getElementById('add-education').addEventListener('click', () => addEducation());
 document.getElementById('add-certification').addEventListener('click', () => addCertification());
 
@@ -53,33 +72,54 @@ chrome.storage.sync.get('profile', (data) => {
   if (data.profile) {
     Object.keys(data.profile).forEach(key => {
       const field = document.getElementById(key);
-      if (field) field.value = data.profile[key];
+      if (field) field.value = data.profile[key] || '';
     });
+    if (data.profile.experiences) {
+      data.profile.experiences.forEach(exp => addExperience(exp));
+    } else {
+      addExperience();
+    }
     if (data.profile.educations) {
       data.profile.educations.forEach(edu => addEducation(edu));
+    } else {
+      addEducation();
     }
     if (data.profile.certifications) {
       data.profile.certifications.forEach(cert => addCertification(cert));
     }
+  } else {
+    addExperience();
+    addEducation();
   }
-  if (!document.querySelectorAll('.edu-degree').length) addEducation();
 });
 
 profileForm.addEventListener('submit', (e) => {
   e.preventDefault();
   
-  const educations = Array.from(document.querySelectorAll('.entry-block')).filter(el => el.querySelector('.edu-degree')).map(el => ({
+  const experiences = Array.from(document.querySelectorAll('.entry-block')).filter(el => el.querySelector('.exp-title')).map(el => ({
+    title: el.querySelector('.exp-title').value,
+    company: el.querySelector('.exp-company').value,
+    location: el.querySelector('.exp-location').value,
+    from: el.querySelector('.exp-from').value,
+    to: el.querySelector('.exp-to').value,
+    current: el.querySelector('.exp-current').checked,
+    description: el.querySelector('.exp-desc').value
+  }));
+  
+  const educations = Array.from(document.querySelectorAll('.entry-block')).filter(el => el.querySelector('.edu-school')).map(el => ({
+    school: el.querySelector('.edu-school').value,
     degree: el.querySelector('.edu-degree').value,
-    university: el.querySelector('.edu-university').value,
-    startDate: el.querySelector('.edu-start').value,
-    endDate: el.querySelector('.edu-end').value
+    field: el.querySelector('.edu-field').value,
+    gpa: el.querySelector('.edu-gpa').value,
+    from: el.querySelector('.edu-from').value,
+    to: el.querySelector('.edu-to').value
   }));
   
   const certifications = Array.from(document.querySelectorAll('.entry-block')).filter(el => el.querySelector('.cert-name')).map(el => ({
     name: el.querySelector('.cert-name').value,
-    issuer: el.querySelector('.cert-issuer').value,
     number: el.querySelector('.cert-number').value,
-    date: el.querySelector('.cert-date').value
+    issued: el.querySelector('.cert-issued').value,
+    expires: el.querySelector('.cert-expires').value
   }));
   
   const profile = {
@@ -93,22 +133,13 @@ profileForm.addEventListener('submit', (e) => {
     state: document.getElementById('state').value,
     zipCode: document.getElementById('zipCode').value,
     country: document.getElementById('country').value,
-    dob: document.getElementById('dob').value,
     linkedin: document.getElementById('linkedin').value,
     github: document.getElementById('github').value,
     portfolio: document.getElementById('portfolio').value,
-    currentCompany: document.getElementById('currentCompany').value,
-    currentTitle: document.getElementById('currentTitle').value,
-    yearsExperience: document.getElementById('yearsExperience').value,
     skills: document.getElementById('skills').value,
-    experience: document.getElementById('experience').value,
+    experiences,
     educations,
-    certifications,
-    workAuthorization: document.getElementById('workAuthorization').value,
-    veteranStatus: document.getElementById('veteranStatus').value,
-    disability: document.getElementById('disability').value,
-    gender: document.getElementById('gender').value,
-    ethnicity: document.getElementById('ethnicity').value
+    certifications
   };
 
   chrome.storage.sync.set({ profile }, () => {
